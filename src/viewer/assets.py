@@ -65,9 +65,15 @@ def mm_to_vox(mm: np.ndarray) -> np.ndarray:
 
 
 # ------------------------------------------------------------------- anatomy
+ANATOMY_CACHE = ROOT / "data" / "interim" / "viewer" / "anatomy_400um.npy"
+
+
 def load_anatomy() -> np.ndarray:
     """uint8 (493,583,473) grayscale anatomy: full8_200um normalized with the
-    S2 pipeline's norm_lo_hi and mean-pooled 2x onto the 400um cls grid."""
+    S2 pipeline's norm_lo_hi and mean-pooled 2x onto the 400um cls grid.
+    Cached to data/interim/viewer/ (rebuild: delete the .npy)."""
+    if ANATOMY_CACHE.exists():
+        return np.load(ANATOMY_CACHE)
     import nibabel as nib
 
     lo, hi = np.load(ROOT / "data" / "interim" / "s2" / "norm_lo_hi.npy")
@@ -78,7 +84,19 @@ def load_anatomy() -> np.ndarray:
     pooled = vol.reshape(vol.shape[0] // 2, 2, vol.shape[1] // 2, 2,
                          vol.shape[2] // 2, 2).mean(axis=(1, 3, 5))
     assert pooled.shape == GRID_SHAPE, pooled.shape
-    return (pooled * 255).astype(np.uint8)
+    arr = (pooled * 255).astype(np.uint8)
+    ANATOMY_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    np.save(ANATOMY_CACHE, arr)
+    return arr
+
+
+def pool3d(arr: np.ndarray, factor: int) -> np.ndarray:
+    """Mean-pool a 3D array by an integer factor (pad with edge values)."""
+    pad = tuple((0, (-s) % factor) for s in arr.shape)
+    a = np.pad(arr.astype(np.float32), pad, mode="edge")
+    out = a.reshape(a.shape[0] // factor, factor, a.shape[1] // factor,
+                    factor, a.shape[2] // factor, factor).mean(axis=(1, 3, 5))
+    return out.astype(arr.dtype)
 
 
 # ------------------------------------------------------------------- parcels

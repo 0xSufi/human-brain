@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -89,7 +90,7 @@ def add_parcels(s, cents, names, networks):
     for i, (c, nm, net) in enumerate(zip(assets.mm_to_vox(cents), names,
                                          networks)):
         anns.append(ng.EllipsoidAnnotation(
-            center=c.astype(np.float32), radii=[4, 4, 4],
+            id=f"parcel{i}", center=c.astype(np.float32), radii=[4, 4, 4],
             props=[assets.YEO7_COLORS[net]],
             description=f"parcel {i}: {nm} ({net})"))
     s.layers.append(name="parcels", layer=ng.LocalAnnotationLayer(
@@ -110,6 +111,7 @@ def add_macro(s, cents, names):
         rgba = cmap(float(wnn))
         hexcol = "#%02x%02x%02x" % tuple(int(255 * x) for x in rgba[:3])
         anns.append(ng.PolyLineAnnotation(
+            id=f"edge{i}to{j}",
             points=assets.mm_to_vox(np.array(poly)).astype(np.float32),
             props=[hexcol],
             description=(f"SC {ww:.2f} (log1p mean): {names[i]} <-> "
@@ -132,6 +134,7 @@ def add_microcircuit(s, c, origin_mm):
     for i, p in enumerate(cells):
         exc = bool(c["is_exc"][i])
         anns.append(ng.PointAnnotation(
+            id=f"cell{i}",
             point=p, props=["#ff8c42" if exc else "#4da6ff", 1.0],
             description=f"cell {i} ({'excitatory' if exc else 'inhibitory'})"))
     pre_vox = cells[c["pre"]]
@@ -139,6 +142,7 @@ def add_microcircuit(s, c, origin_mm):
     for k, (a, b) in enumerate(zip(pre_vox, post_vox)):
         exc = int(c["etype"][k]) == 1
         anns.append(ng.LineAnnotation(
+            id=f"syn{k}",
             point_a=a, point_b=b,
             props=["#b03a2e" if exc else "#2e5cb0", 0.4],
             description=f"synapse {k}: {int(c['pre'][k])} -> "
@@ -175,8 +179,9 @@ def add_morphologies(s, c, origin_mm, n_cells=150):
         segs = assets.mm_to_vox(segs_mm).astype(np.float32)
         col = "#e8b98a" if exc else "#9cc3f0"
         for a, b in segs:
-            anns.append(ng.LineAnnotation(point_a=a, point_b=b, props=[col]))
-        total += len(segs)
+            anns.append(ng.LineAnnotation(id=f"morph{total}", point_a=a,
+                                          point_b=b, props=[col]))
+            total += 1
     s.layers.append(name="morphologies", layer=ng.LocalAnnotationLayer(
         DIMS, annotations=anns, annotation_properties=[color_prop()],
         shader="""
@@ -196,7 +201,8 @@ def add_serotonin(s, cents, names, networks):
         rgba = cmap(float(v))
         hexcol = "#%02x%02x%02x" % tuple(int(255 * x) for x in rgba[:3])
         anns.append(ng.EllipsoidAnnotation(
-            center=c.astype(np.float32), radii=[6, 6, 6], props=[hexcol],
+            id=f"ht1a_{i}", center=c.astype(np.float32), radii=[6, 6, 6],
+            props=[hexcol],
             description=f"{nm}: 5-HT1a {v:.3f} (normalized BP, "
                         "network mean of Schaefer-200 map)"))
     layer = ng.LocalAnnotationLayer(
@@ -220,9 +226,13 @@ def build_viewer() -> ng.Viewer:
         add_microcircuit(s, c, origin_mm)
         add_morphologies(s, c, origin_mm)
         add_serotonin(s, cents, names, networks)
-        # whole-brain starting view (mm origin in voxel coords)
+        # whole-brain starting view (mm origin in voxel coords).
+        # projectionScale is in COORDINATE-SPACE (voxel) units, not nm:
+        # 1024 == frontend autofit for this 493x583x473 grid. Setting it to
+        # ~1e8 (nm) puts the camera ~1e5 brains away and the 3D panel is
+        # black — this was the "3D panel renders nothing" bug.
         s.position = assets.mm_to_vox([0, 0, 0])
-        s.projection_scale = 3.0e8  # ~300 mm field of view
+        s.projection_scale = 1024.0
         s.show_slices = True   # slice panels always work; 3D VR adds on top
         s.layout = "4panel"
     return viewer
@@ -239,11 +249,12 @@ def take_screenshots(viewer: ng.Viewer):
     p1 = assets.VIZ / "viewer_wholebrain.png"
     p1.write_bytes(ss.screenshot.image)
     print(f"[viewer] screenshot -> {p1}", flush=True)
-    # zoom into the roi_058 microcircuit (60 um box)
+    # zoom into the roi_058 microcircuit (60 um box = ~0.15 voxels)
     with viewer.txn() as s:
         s.position = assets.mm_to_vox(
             assets.load_parcels()[0][assets.ROI_CIRCUIT])
-        s.projection_scale = 1.5e5  # 150 um field of view
+        s.projection_scale = 0.3  # voxel units: fills view with the circuit
+        s.cross_section_scale = 2e-4
     time.sleep(2)
     ss = viewer.screenshot(size=[1600, 1000])
     p2 = assets.VIZ / "viewer_microcircuit.png"
@@ -256,6 +267,11 @@ def main():
     ap.add_argument("--port", type=int, default=8897)
     ap.add_argument("--screenshot", action="store_true",
                     help="capture headless screenshots to report/viz/ and exit")
+    ap.add_argument("--cmd-file", default=None,
+                    help="poll this JSON file every second and apply state "
+                         "updates (position, crossSectionScale, "
+                         "projectionScale, showSlices, layerVisible map); "
+                         "used for scripted navigation/screenshots")
     args = ap.parse_args()
 
     ng.set_server_bind_address("127.0.0.1", args.port)
@@ -273,9 +289,32 @@ def main():
     if args.screenshot:
         take_screenshots(viewer)
         return
+    cmd_mtime = 0.0
     try:
         while True:
-            time.sleep(3600)
+            time.sleep(1)
+            if not args.cmd_file:
+                time.sleep(3600)
+                continue
+            try:
+                mt = os.path.getmtime(args.cmd_file)
+            except OSError:
+                continue
+            if mt <= cmd_mtime:
+                continue
+            cmd_mtime = mt
+            try:
+                cmd = json.load(open(args.cmd_file))
+                with viewer.txn() as s:
+                    for k in ("position", "crossSectionScale",
+                              "projectionScale", "showSlices"):
+                        if k in cmd:
+                            setattr(s, k, cmd[k])
+                    for name, vis in cmd.get("layerVisible", {}).items():
+                        s.layers[name].visible = vis
+                print(f"[viewer] applied {cmd}", flush=True)
+            except Exception as e:
+                print(f"[viewer] cmd error: {e}", flush=True)
     except KeyboardInterrupt:
         print("\n[viewer] stopped")
 
