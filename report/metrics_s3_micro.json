@@ -1,0 +1,27 @@
+{
+  "stage": "s3_micro",
+  "metrics": {
+    "synapse_density_rel_err": 0.020849623846972486,
+    "ei_ratio_abs_err": 0.032771368713589766,
+    "motif_tvd": 0.0029715356767133798,
+    "weight_ks": 0.003049999999999997
+  },
+  "thresholds": {
+    "synapse_density_rel_tol": 0.25,
+    "ei_ratio_abs_tol": 0.05,
+    "motif_distribution_max_tvd": 0.15,
+    "weight_distribution_max_ks": 0.2
+  },
+  "pass": true,
+  "data_provenance": "H01 release (CC-BY-4.0), c3 synaptic connections Avro export gs://h01-release/data/20210729/c3/synapses/exported/ (all 166 shards, ~166M synapses, parsed with fastavro; neuron_id = agglomerated c3 cell id, verified against the 104 proofread neurons). Crops: 60x60x~57um boxes over tissue-occupied columns; node=cell fragment with >=5 in-crop synapses (synapse-centroid position), edge=synapse (E/I class; weight=bbox volume proxy for PSD area); synapses touching non-node fragments kept as a counted background pool. Held-out split seed 20260914.",
+  "extra": {
+    "motif_tvd_16class": 0.0014688455790253354,
+    "density_gen": 0.2209412658885464,
+    "density_ref": 0.21642880667962705,
+    "ei_gen": 1.5226938829970775,
+    "ei_ref": 1.5554652517106673,
+    "n_gen_crops": 583,
+    "n_ref_crops": 583,
+    "total_walltime_min": 0.05388260285059611
+  }
+}

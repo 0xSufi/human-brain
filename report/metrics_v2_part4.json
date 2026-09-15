@@ -1,0 +1,64 @@
+{
+  "stage": "v2_part4",
+  "metrics": {
+    "fc_prediction_corr": 0.8550786324637943,
+    "v1_fc_prediction_corr": 0.8507176686123007,
+    "fc_prediction_delta_vs_v1": 0.0044,
+    "per_subject_corr": [
+      0.8629,
+      0.8505,
+      0.8536,
+      0.8545,
+      0.8606,
+      0.8354,
+      0.863,
+      0.857,
+      0.8577,
+      0.8556
+    ],
+    "memorization_max_cosine": 0.9740797208918978,
+    "memorization_nearest_train_subject": "sub-HC021",
+    "network_semantics_corr": 0.9855518733923556,
+    "network_semantics_cohort_level": true,
+    "network_semantics_per_subject_mean": 0.8707057766449559,
+    "per_subject_network_corr": [
+      0.89,
+      0.9036,
+      0.8608,
+      0.9418,
+      0.9129,
+      0.8549,
+      0.8834,
+      0.7632,
+      0.8652,
+      0.8314
+    ],
+    "n_train": 40,
+    "n_test": 10,
+    "n_roi": 100,
+    "dit": {
+      "d_model": 256,
+      "depth": 8,
+      "patch": 30,
+      "n_tokens": 165,
+      "n_samples": 8,
+      "guidance_w": 0.5,
+      "t_steps": 300
+    },
+    "gate_checks": {
+      "fc_prediction_corr": true,
+      "memorization_max_cosine": true,
+      "network_semantics_corr": true
+    }
+  },
+  "thresholds": {},
+  "pass": true,
+  "data_provenance": "Same data as v1 S1: MICA-MICs processed connectomes (CC-BY), OSF node https://osf.io/j532r/, micapipe v1.1 derivatives, schaefer-100 SC (iFOD2-40M SIFT2) + FC (resting-state fMRI), data/interim/s1/{sc,fc}.npy; identical 40/10 split and preprocessing as src/s1_macro/run.py. ROI->network map: Schaefer2018_100Parcels_7Networks label table (ThomasYeoLab/CBIG, GitHub) -> data/interim/s1/schaefer100_7networks.txt. Architecture borrowed from GenBrain (github.com/real-JohnYoung/GenBrain..., MIT): DiT over flattened brain tokens + attribute embeddings + CFG + multi-sample averaging.",
+  "extra": {
+    "thresholds_v2": {
+      "fc_prediction_min_corr": 0.8,
+      "memorization_max_cosine": 0.99,
+      "network_semantics_min_corr": 0.9
+    }
+  }
+}

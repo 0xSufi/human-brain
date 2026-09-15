@@ -1,0 +1,31 @@
+{
+  "stage": "s1_macro",
+  "metrics": {
+    "fc_prediction_corr": 0.8507176686123007,
+    "per_subject_corr": [
+      0.8653,
+      0.842,
+      0.8435,
+      0.844,
+      0.8578,
+      0.8457,
+      0.8609,
+      0.8505,
+      0.8498,
+      0.8477
+    ],
+    "n_train": 40,
+    "n_test": 10,
+    "n_roi": 100,
+    "n_edges": 4950,
+    "train_seconds": 0.0,
+    "device": "cuda"
+  },
+  "thresholds": {
+    "fc_prediction_min_corr": 0.3,
+    "n_subjects_train": 40,
+    "n_subjects_test": 10
+  },
+  "pass": true,
+  "data_provenance": "MICA-MICs processed connectomes (CC-BY), OSF node https://osf.io/j532r/, file micapipe_MICs_v1.1.zip (micapipe v1.1 derivatives); per-subject SC (iFOD2-40M SIFT2, dwi space) and FC (resting-state fMRI) full connectomes, schaefer-100 parcellation; extracted to data/interim/s1/{sc,fc}.npy."
+}

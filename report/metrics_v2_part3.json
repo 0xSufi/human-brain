@@ -1,0 +1,25 @@
+{
+  "stage": "v2_part3",
+  "metrics": {
+    "n_coordinates": 54,
+    "n_queries": 108,
+    "n_receptor_states": 2,
+    "n_cortical_chain": 88,
+    "n_extra_cortical": 20,
+    "latency_max_s": 9.88,
+    "latency_mean_s": 7.24,
+    "determinism_exact": true,
+    "suite_minutes": 13.5
+  },
+  "thresholds": {},
+  "pass": true,
+  "data_provenance": "Query suite over Schaefer-100 centroids + canonical extra-cortical MNI points x {baseline, +50% 5-HT}; reconstruct() in src/s6_field/field_api.py",
+  "extra": {
+    "thresholds_v2": {
+      "n_coordinates_min": 50,
+      "n_receptor_states": 2,
+      "latency_max_seconds_per_query": 120,
+      "determinism": "exact"
+    }
+  }
+}

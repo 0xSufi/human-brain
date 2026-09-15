@@ -1,0 +1,22 @@
+{
+  "stage": "s2_meso",
+  "metrics": {
+    "hist_intersection": 0.9688,
+    "power_spectrum_corr": 0.9935
+  },
+  "thresholds": {},
+  "pass": true,
+  "data_provenance": "BigBrain Release 2015, full8_200um_2009b_sym.nii.gz (200um, MNI-ICBM152 space), ftp.bigbrainproject.org/bigbrain-ftp/BigBrainRelease.2015/3D_Volumes/MNI-ICBM152_Space/nii/, license: License.txt from same FTP (Creative Commons-style, non-commercial research; copy kept at data/raw/s2/License.txt). Cortical ribbon approximated by brain-mask boundary band; region labels = 8 MNI-space octants; split seed 20260914; S1 encoder.pt present at run time but S2 ran standalone with a learned region embedding (no stable S1 interface yet)",
+  "extra": {
+    "hist_intersection_best_match": 1.0,
+    "power_spectrum_corr_best_match": 0.9978,
+    "hist_intersection_raw_uncalibrated": 0.6951,
+    "power_spectrum_corr_raw_uncalibrated": 0.9978,
+    "intensity_calibration": "per-patch quantile remap onto label-matched held-out patch",
+    "n_generated": 64,
+    "n_heldout": 256,
+    "check": "pooled hist intersection >= 0.8 and pooled power-spectrum corr >= 0.7",
+    "train_seconds": 0.0,
+    "device": "NVIDIA GeForce RTX 3090"
+  }
+}

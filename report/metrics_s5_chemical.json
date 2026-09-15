@@ -1,0 +1,21 @@
+{
+  "stage": "s5_chemical",
+  "metrics": {
+    "frac_units_changed": 0.93,
+    "mean_signed_effect": -0.01327789157102178,
+    "sign_consistent": true
+  },
+  "thresholds": {
+    "perturbation_min_frac_changed": 0.1,
+    "perturbation_consistency": "sign"
+  },
+  "pass": true,
+  "data_provenance": "neuromaps beliveau2017 PET atlases (open OSF fetch): desc='cumi101' (5-HT1a) and desc='cimbi36' (5-HT2a), space='fsaverage', den='164k'; parcellated with Schaefer2018 200Parcels/7Networks fsaverage annotations (CBIG repo). Ref: Beliveau et al. 2017, J Neurosci 37(1):120-128.",
+  "extra": {
+    "model": "surrogate_ei_rate_network",
+    "prior_mean_modulation": -0.16824288211042265,
+    "delta_perturbation": 0.5,
+    "n_units": 200,
+    "baseline_noise_std_mean": 0.003669925338109083
+  }
+}

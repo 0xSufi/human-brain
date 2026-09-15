@@ -1,0 +1,22 @@
+{
+  "stage": "s4_dynamics",
+  "metrics": {
+    "s4_corr": 0.2679,
+    "baseline_corr": 0.0,
+    "corr_improvement": 0.2679,
+    "n_graphs": 1,
+    "n_units": 11483,
+    "n_edges": 651036
+  },
+  "thresholds": {
+    "baseline": "mean_per_unit",
+    "min_corr_improvement": 0.05,
+    "min_abs_corr": 0.2
+  },
+  "pass": true,
+  "data_provenance": "REAL DATA: MICrONS functional connectomics open release (Ding et al. 2025, Nature doi:10.1038/s41586-025-08840-3), public bossdb-open-data S3 (no auth): node_data_v1.pkl / edge_data_v1.pkl (functional_data/functional_connectomics/node_and_edge_properties/v1/). Traces = trial-averaged in vivo 2-photon calcium responses to 120 natural-movie clips (in_vivo_mean_resp) of EM-coregistered units. Edges = direct EM synaptic connectivity among coregistered units (n_synapses, synapse_size) plus 2-hop coupling edges derived from the full mm3 connectome (Zenodo 16744240, v1412, open): cosine overlap of each unit's synaptic-partner profile, incl. cell-type and degree node features. Held-out: last 30% of clips + 30% of units, seed 20260914.",
+  "extra": {
+    "train_seconds": 2431.3774766921997,
+    "device": "cuda"
+  }
+}

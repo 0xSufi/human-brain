@@ -1,0 +1,40 @@
+{
+  "stage": "v2_part1",
+  "metrics": {
+    "regional_density_rel_err": 0.24111281853225333,
+    "layer_profile_corr": 0.859244450745822,
+    "conditioned_improvement": 0.49855936190644345,
+    "n_regions_heldout": 46
+  },
+  "thresholds": {},
+  "pass": true,
+  "data_provenance": "H01 release (CC-BY-4.0): conditioning vectors from the official soma table data/20210601/c3/tables/somas.csv (49,380 somas with cortical-layer labels; white-matter/unclassified excluded), kernel-smoothed over the 31 nearest 60-um crops; crops from the v1 pipeline (data/interim/s3/crops.npz, 2847 train / 583 val). BigBrain regional table: BigBrainRelease.2015 3D classified volume full_cls_400um_2009b_sym (MNI-ICBM152 2009b sym space; labels verified empirically: 1 = background, 2 = cell bodies) x Schaefer-100 7-network atlas (FSL MNI152 2mm, ThomasYeoLab/CBIG, CC-BY-4.0), nearest-neighbor resampled via affines; parcel density = P(label==2 | tissue), tissue = label>1 (v2.1 correction: the initial table mistakenly used label 1 = background as cell bodies; rebuilt and parcel conditioning/evaluation recomputed). Laminar profile substitution: no openly downloadable (no-EBRAINS-login) per-region layer labels exist for BigBrain (Julich-Brain requires EBRAINS auth), so each region carries the canonical H01 6-layer profile; Wagstyl 2020 BigBrain layer surfaces (Layer_Segmentation/3D_Surfaces/PLoSBiology2020) are a documented future upgrade. Cross-dataset bridge: z-scored log density is assumed to transfer (fitted on train parcels / train crops only). Held-out: v1 val crops (split seed 20260914) grouped into layer x x-sector bins, plus 30 seeded held-out Schaefer parcels.",
+  "extra": {
+    "thresholds_source": "configs/thresholds_v2.yaml part1_location_conditioned_s3 (read-only)",
+    "regional_table_version": 2,
+    "superseded_buggy_run": {
+      "note": "label-semantics bug (label 1 = background used as cell bodies); H01-side metrics unchanged because they do not depend on the BigBrain table",
+      "metrics": {
+        "regional_density_rel_err": 0.14294641760027593,
+        "layer_profile_corr": 0.859244450745822,
+        "conditioned_improvement": 0.49855936190644345,
+        "n_regions_heldout": 46
+      }
+    },
+    "n_h01_bins": 16,
+    "n_parcels_heldout": 30,
+    "h01_bin_rel_err": 0.12419366810311927,
+    "parcel_rel_err": 0.3034696987611249,
+    "mae_cond": 0.001727224263008496,
+    "mae_uncond": 0.0034445239013241647,
+    "mae_v1_origin_kernel": 0.0014639247444815475,
+    "n_profile_regions": 3,
+    "total_walltime_min": 0.053246927261352536,
+    "delta_vs_buggy_run": {
+      "regional_density_rel_err": 0.0981664009319774,
+      "layer_profile_corr": 0.0,
+      "conditioned_improvement": 0.0,
+      "n_regions_heldout": 0
+    }
+  }
+}
