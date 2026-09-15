@@ -1,0 +1,30 @@
+seed: 20260914
+
+hosts:
+  local: "binyu@localhost (Quadro P5000 16GB, 32c/91G)"
+  server: "binyu@server (RTX 3090 24GB, 128c/500G) — primary GPU trainer"
+  spark: "binyu@spark (GB10 128G unified, torch-cpu for now) — data prep / inference"
+
+data:
+  s1_connectomes:
+    # HCP 1200 requires DUA -> open substitute: MICA-MICs (CC-BY, SC+FC+geo
+    # matrices, ~50 healthy subjects, standard parcellations, OSF-hosted).
+    primary: "MICA-MICs (OSF, open)"
+    fallback: "synthetic stand-in, labeled in report"
+  s3_h01:
+    license: "CC-BY-4.0"
+    synapse_export: "gs://h01-release/data/20210729/c3/synapses/exported/ (Avro)"
+    cell_bodies: "gs://h01-release/data/20210601/cell_bodies/"
+    layers: "gs://h01-release/data/20210601/layers/"
+    proofread_swc: "gs://h01-release/data/20210601/proofread_104/skeletons/104_proofread_neurons_swc.zip"
+  s4_microns:
+    primary: "MICrONS functional coregistration (microns-explorer open downloads)"
+    fallback: "synthetic stand-in from published MICrONS statistics, labeled in report"
+  s5_receptors:
+    primary: "neuromaps 5-HT1a/5-HT2a PET maps (open, MNI space) or Julich-Brain receptor densities"
+    fallback: "synthetic field from published regional densities, labeled in report"
+
+compute:
+  train_device: "cuda"
+  s3_subvolume_um: [100, 100, 100]   # per-sample crop extent inside H01 (microns)
+  max_train_minutes_per_stage: 120

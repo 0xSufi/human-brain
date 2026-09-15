@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+data/
+checkpoints/
+logs/
+report/viz/
+report/demo/
+report/chain/
+report/validation*.md
+report/demo_result.json
+report/query_suite_results.json
+*.npz
+*.npy

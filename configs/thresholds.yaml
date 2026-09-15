@@ -1,0 +1,33 @@
+# Validation thresholds — FROZEN before the final run_all.sh validation.
+# Edit only to tighten before first full run; any change after a validation
+# run must be recorded in report/validation.md.
+frozen_at: "2026-09-14"
+
+s1_macro:
+  # Edge-wise Pearson correlation between predicted and held-out functional
+  # connectivity (subject-level, upper triangle of FC matrix).
+  fc_prediction_min_corr: 0.30
+  n_subjects_train: 40
+  n_subjects_test: 10
+
+s3_micro:
+  # S3 samples vs held-out H01 subvolumes, same spatial extent.
+  synapse_density_rel_tol: 0.25      # |rho_gen - rho_h01| / rho_h01
+  ei_ratio_abs_tol: 0.05             # |EI_gen - EI_h01|
+  motif_distribution_max_tvd: 0.15   # total variation distance, directed triad motifs
+  weight_distribution_max_ks: 0.20   # KS stat, PSD-size-derived synaptic weights
+
+s4_dynamics:
+  baseline: "mean_per_unit"          # predict each unit's training-set mean trace
+  min_corr_improvement: 0.05         # corr(S4 pred, truth) - corr(baseline, truth), held-out
+  min_abs_corr: 0.20                 # floor for S4 held-out prediction correlation
+
+s5_chemical:
+  # Serotonin (5-HT) field perturbation must change predicted activity for at
+  # least this fraction of units, with mean signed effect matching the sign
+  # of the 5-HT1A-dominated inhibitory prior encoded in the conditioning.
+  perturbation_min_frac_changed: 0.10
+  perturbation_consistency: "sign"   # sign of mean delta must match prior
+
+demo:
+  required: true                     # coordinate + perturbation -> circuit + activity artifact

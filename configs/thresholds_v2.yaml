@@ -1,0 +1,31 @@
+# V2 validation thresholds — FROZEN before the final run_all_v2.sh validation.
+# v1 thresholds (configs/thresholds.yaml) remain untouched.
+frozen_at: "2026-09-14"
+
+part1_location_conditioned_s3:
+  # Generated circuits, conditioned on a BigBrain region, vs that region's
+  # real BigBrain-derived cell-density/layer statistics (held-out regions).
+  regional_density_rel_tol: 0.25        # mean |gen - real| / real over held-out regions
+  layer_profile_min_corr: 0.70          # mean Pearson corr of laminar density profiles
+  conditioned_improvement_min: 0.25     # cond_MAE <= 0.75 * uncond_MAE on regional density
+  n_regions_heldout_min: 20
+
+part2_wiring:
+  s2_hist_intersection_min: 0.80        # S1-conditioned S2 must match/beat v1 S2 gates
+  s2_power_spectrum_corr_min: 0.70
+  density_spearman_min: 0.50            # generated density vs BigBrain density, >= 20 regions
+  n_regions_min: 20
+  chain_command: "one CLI: Schaefer-100 ROI index -> generated circuit"
+
+part3_query_api:
+  n_coordinates_min: 50                 # spanning cortex/subcortex/cerebellum
+  n_receptor_states: 2
+  latency_max_seconds_per_query: 120    # on GB10, default crop size
+  determinism: "exact"                  # identical arrays under fixed seed
+
+part4_s1_dit_genbrain:
+  # GenBrain-inspired S1 upgrade: voxel-token DiT + attribute conditioning.
+  # Additive variant (checkpoints/s1dit/); v1 S1 (checkpoints/s1/) untouched.
+  fc_prediction_min_corr: 0.80          # must stay near v1's 0.85 (report both)
+  memorization_max_cosine: 0.99         # gen FC vs nearest TRAIN subject (upper triangle)
+  network_semantics_min_corr: 0.90      # 7-network mean-FC profiles, generated vs real
