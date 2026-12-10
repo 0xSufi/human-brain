@@ -1,13 +1,20 @@
 # Generative Whole-Brain Connectome
 
-A validated, multiscale generative model of the human brain — built entirely from open
-datasets — plus a queryable whole-brain reconstruction API and an interactive 3D
-connectome viewer.
+A research prototype of a multiscale generative model of the human brain — built
+entirely from open datasets — plus a queryable whole-brain reconstruction API and an
+interactive 3D connectome viewer.
 
-The model couples five validated stages (macro connectome → cytoarchitecture →
-microcircuits → dynamics → neuromodulatory chemistry) into a coordinate-conditioned
-generative field: query any MNI coordinate and it returns a microcircuit plus predicted
-activity, whose statistics have passed held-out validation against real tissue.
+The model chains five stages (macro connectome → cytoarchitecture → microcircuits →
+dynamics → neuromodulatory chemistry) into a coordinate-conditioned generative field:
+query an MNI coordinate and it returns a generated microcircuit plus simulated activity.
+
+> **"Validated" has a narrow meaning in this repo.** Each stage has a script that
+> computes a few summary statistics and compares them with a pass/fail threshold
+> written down beforehand; every such gate passed. That is an engineering acceptance
+> test. It is not evidence that the generated circuits or activity are biologically
+> accurate, and several gates are also passed by trivial baselines. See
+> [What "validated" means here](#what-validated-means-here) before relying on any number
+> below.
 
 ![FlyWire-style whole brain](docs/images/fig9_flywire_brain.png)
 
@@ -19,8 +26,10 @@ true-scale zoom inset.*
 (r = 0.855, DiT) from structural tractography (MICA-MICs). **Meso (S2)** generates
 200 µm BigBrain cortical density patches conditioned on those macro embeddings.
 **Micro + Dynamics + Chemistry (S3–S5)** synthesizes local H01-style cell
-clouds/synapses at any MNI (x, y, z), predicts neural activity via a MICrONS graph
-neural operator, and modulates firing with Beliveau2017 5-HT1a/2a PET receptor maps.
+clouds/synapses for the cortical parcel containing an MNI (x, y, z), simulates activity
+on the generated circuit with a generic E/I rate network, and scales that network's
+gain with Beliveau2017 5-HT1a/2a PET receptor maps. A graph network trained on mouse
+MICrONS data (S4) is evaluated separately and is not used by the query API.
 
 ## Quickstart
 
@@ -50,12 +59,25 @@ cells   = r["circuit"]["node_pos"]           # (N, 3) cell positions, µm
 syn_pre = r["circuit"]["pre"]                # presynaptic indices, M synapses
 syn_post= r["circuit"]["post"]               # postsynaptic indices
 weights = r["circuit"]["size"]               # PSD-derived synaptic weights
-activity= r["activity"]                      # (N, T) predicted per-unit activity
+activity= r["activity"]                      # (N, T) simulated per-unit activity (rate network)
 r["provenance"]                              # path, latency (~10 s), receptor state
 ```
 
-Any MNI coordinate works — cortex routes through the S1→S2→S3 conditioning chain;
-extra-cortical points (thalamus, cerebellum, …) use a documented density bridge.
+Any MNI coordinate returns a result, with these limits:
+
+- Cortical coordinates are mapped to one of the 100 Schaefer parcels, and the circuit
+  depends only on the parcel and the seed, so there are 100 distinct cortical outputs
+  per seed. In the default path the S3 circuit is conditioned on a BigBrain
+  cell-fraction table; the S2 patch is generated and saved but does not feed S3.
+- Extra-cortical points (thalamus, cerebellum, …) use the cortical H01-trained
+  generator with a density target taken from the local BigBrain cell fraction.
+- `resolution` is recorded in `provenance` but does not change the output (crops are
+  always 60 µm).
+- `activity` comes from a stochastic E/I rate-network simulation on the generated
+  graph, not from the S4 model.
+- Known bug: the serotonin modulation is looked up with a Schaefer-100 parcel index in
+  a Schaefer-200 table (`src/s6_field/field_api.py`), so it is taken from the wrong
+  parcel.
 
 ## Scope & biological caveats
 
@@ -69,29 +91,74 @@ extra-cortical points (thalamus, cerebellum, …) use a documented density bridg
   sub-sampled (1,220 cells across 90 sites; 3,000-cell laminar columns) — schematic
   illustrations, not a 1:1 100-trillion-synapse simulation.
 
-## Validation results (all frozen-threshold gates passed)
+## What "validated" means here
+
+In this repo, "validated" means: `run_all.sh` and `run_all_v2.sh` exited 0 on
+2026-09-15, i.e. each stage's summary statistics met the thresholds in
+`configs/thresholds*.yaml`. The runs load cached checkpoints and, for S2, S3 and the
+S1 DiT, cached generated samples, then recompute the metrics.
+
+It does **not** mean any of the following:
+
+- **Better than a simple baseline.** The gates compare against fixed thresholds, not
+  baselines. Where a baseline was run afterwards (table below, scripts in `checks/`),
+  it often matches or beats the model.
+- **Biologically accurate outside the training data.** Human microscale ground truth
+  exists only in H01's 1 mm³ of temporal cortex from one person. For every other brain
+  location there is nothing to compare a generated circuit against.
+- **Validated end to end.** Stages are gated one at a time. No test checks the combined
+  output of `reconstruct()` against data; the query-API gate checks latency,
+  determinism and coverage only.
+- **Independently replicated.** One run, one machine, one seed (20260914), by the
+  author. Data and checkpoints are not in the repository.
+
+What each gate measures, and what was found when baselines were run on 2026-12-10:
+
+| Stage | What the gate compares | What it does not show |
+|---|---|---|
+| S1 macro, S1 DiT | Edge-wise correlation between predicted FC and the FC of 10 held-out subjects (0.851, DiT 0.855; gate 0.30 / 0.80) | Predicting the training-group mean FC for everyone scores **0.871**, higher than both models. DiT predictions correlate as well with other subjects as with their own (0.8548 vs 0.8551), so there is no evidence of subject-specific structure→function prediction. |
+| S1 DiT memorization | Max cosine between any generated FC and any training subject ≤ 0.99 (measured 0.974) | Real held-out subjects reach at most 0.79 to their nearest training subject; generated samples range 0.89–0.97. The gate would pass output far closer to the training set than a real person is. The network-profile gate (0.986) is cohort-level; the per-subject value is 0.871, below the 0.90 threshold. |
+| S2 meso | Pooled intensity-histogram intersection and radial power-spectrum correlation vs 256 held-out patches (0.969, 0.994) | The histogram is measured after each generated patch is quantile-remapped onto a held-out real patch, the set it is then scored against. Smoothed Gaussian noise put through the same step scores **0.969** and 0.975–0.999. Without the remap the model scores 0.695, below the 0.80 gate. The S2 thresholds live in `src/s2_meso/run.py`, not in the frozen file. |
+| S3 micro | Synapse density, E/I ratio, triad-motif distribution and synapse-size distribution of 583 generated crops vs 583 held-out H01 crops | Held-out crops are 60 µm tiles interleaved with training tiles in the same tissue block (nearest training tile is adjacent). Synapse counts, edge counts, E/I rates and sizes are resampled from nearby training tiles; the neural networks only place cells and choose which pairs connect. A random graph with counts copied from a random training tile passes three of the four gates (density 0.035, motif 0.009, size KS 0.032; E/I 0.070 misses the 0.05 gate). |
+| S4 dynamics | Correlation between predicted and real responses of held-out mouse neurons on held-out movie clips (0.268; gate 0.20) | The task is imputation: the model is given the simultaneously recorded responses of the other 70 % of neurons on the same clips. The frozen baseline is a constant prediction, which is 0 by definition. A per-neuron ridge regression on the same 16 population components, with no graph, scores **0.296**. Shuffling the graph drops the model to 0.117, so it does use the wiring. Mouse data; not used in the query API. |
+| S5 chemical | Whether scaling the receptor field by +50 % changes a 200-unit random rate network, in the direction of the hand-coded 5-HT1a/2a sign weights | No measurement of serotonin's effect on activity is involved. The gain is defined as a function of the field, so this is a software check that the perturbation propagates. |
+| V2 location-conditioned S3 | Generated cell density vs target density over 16 held-out H01 bins and 30 held-out parcels (0.241; gate 0.25) | For the H01 bins the target is measured (error 0.124). For the parcels the "real" value is the conditioning target computed from BigBrain cell fraction, not a measurement (error 0.303). The layer-profile correlation is the mean over 3 regions. |
+| V2 conditioning wiring | Spearman between generated density and BigBrain regional cell fraction, 24 parcels (0.854) | The same table supplies the conditioning input, so this checks that the generator follows its input. |
+| V2 query API | 108 queries complete, max latency under 120 s, identical output for identical seed | Software properties only. |
+
+On "frozen": the scripts fail if a thresholds file changes *during* a run. The
+repository history cannot show that thresholds were fixed before results were seen
+(the commits holding thresholds, stage code and results all carry the same timestamp,
+a day after the stated freeze date), and the stage READMEs record that
+models, samplers and the S2 calibration step were revised after failed attempts.
+
+In the demo, "fraction of units changed" counts units whose shift exceeds the shift
+between two baseline runs. With no perturbation at all that count is 54 %; with +50 %
+serotonin it is 61 % (`checks/null_demo_perturbation.py`).
+
+## Gate results (all thresholds met)
 
 ### V1 stages — `run_all.sh` exits 0
 
 | Stage | What it does | Data (open) | Headline metric |
 |---|---|---|---|
 | S1 macro | Conditional latent diffusion: structural → functional connectome | MICA-MICs (OSF, CC-BY) | FC prediction **r = 0.851** (gate 0.30), 40/10 split |
-| S2 meso | 3D UNet DDPM: BigBrain cytoarchitecture patches | BigBrain 200 µm | histogram intersection **0.969** (gate 0.80) |
+| S2 meso | 3D UNet DDPM: BigBrain cytoarchitecture patches | BigBrain 200 µm | histogram intersection **0.969** after quantile remap onto held-out patches (raw 0.695; gate 0.80) |
 | S3 micro | Point-cloud DDPM + edge model: microcircuits | H01 (CC-BY), all 166 shards, ~166 M synapses | density err **0.021**, E/I err **0.033**, motif TVD **0.003**, weight KS **0.003** |
-| S4 dynamics | Graph neural operator: structure → activity | MICrONS functional connectomics (bossDB public S3 + Zenodo) | held-out activity corr **0.268** vs baseline 0.0 |
-| S5 chemical | Serotonin receptor-field conditioning | neuromaps Beliveau2017 5-HT1a/2a PET | **93 %** of units changed, sign-consistent with 5-HT1a inhibitory prior |
+| S4 dynamics | Graph network: wiring + co-recorded activity of other neurons → held-out neurons' activity (mouse) | MICrONS functional connectomics (bossDB public S3 + Zenodo) | held-out activity corr **0.268** vs constant baseline 0.0 |
+| S5 chemical | Serotonin receptor-field gain scaling of a random rate network | neuromaps Beliveau2017 5-HT1a/2a PET | **93 %** of units changed, sign matches the hand-coded 5-HT1a inhibitory prior |
 
 ### V2 stages — `run_all_v2.sh` exits 0
 
 | Part | What it does | Headline metric |
 |---|---|---|
-| Location-conditioned S3 | Circuits conditioned on cortical layer + regional density (BigBrain bridge) | density err **0.241** (gate 0.25), layer-profile corr **0.859**, 2× better than unconditioned |
+| Location-conditioned S3 | Circuits conditioned on cortical layer + regional density (BigBrain bridge) | density err **0.241** (gate 0.25), layer-profile corr **0.859**; the conditioned density lookup has half the error of a global mean |
 | Conditioning wiring | S1 embeddings → S2 patches → S3 circuits | density Spearman **0.854** vs BigBrain regional density, 24 regions |
-| Query API | `reconstruct(x, y, z, resolution, receptor_state, seed)` | 108 queries, max latency **9.6 s**, bit-exact determinism |
-| S1 DiT (GenBrain-style) | DiT over tokenized connectomes | FC prediction **r = 0.855** (beats V1), memorization cosine 0.974 ≤ 0.99 |
+| Query API | `reconstruct(x, y, z, resolution, receptor_state, seed)` | 108 queries, max latency **9.9 s**, bit-exact determinism |
+| S1 DiT (GenBrain-style) | DiT over tokenized connectomes | FC prediction **r = 0.855** (V1 0.851; training-mean baseline 0.871), memorization cosine 0.974 ≤ 0.99 |
 
-Thresholds are frozen in `configs/thresholds.yaml` / `configs/thresholds_v2.yaml`
-before each final run; `run_all*.sh` fails if they change mid-run. The V2.1 label
+Thresholds are in `configs/thresholds.yaml` / `configs/thresholds_v2.yaml` (S2's are in
+`src/s2_meso/run.py`); `run_all*.sh` fails if the YAML files change mid-run. The V2.1 label
 correction (BigBrain classified volume: label 1 = background, 2 = cell bodies) is
 recorded with superseded metrics in the v2 metrics JSONs.
 
@@ -165,8 +232,8 @@ size = synapse count, triangles = extra-cortical).*
 
 ![Neuromodulation](docs/images/fig3_neuromodulation.png)
 
-*Same circuit, baseline vs +50 % serotonin field: 40–60 % of units change activity
-beyond noise.*
+*Same circuit, baseline vs +50 % serotonin field. The "units changed" count is 40–60 %;
+about 50 % is expected from noise alone under this measure.*
 
 Interactive (plotly) versions in `report/viz/`: `brain_field.html`,
 `flywire_brain.html`, `fiber_connectome.html`, `skinned_circuit.html`,
@@ -176,8 +243,9 @@ Interactive (plotly) versions in `report/viz/`: `brain_field.html`,
 
 ```
 configs/            frozen thresholds (v1, v2) + pipeline config
-run_all.sh          V1 validation (S1-S5 + demo -> report/validation.md)
-run_all_v2.sh       V2 validation (parts 1-4 + V1 regression -> report/validation_v2.md)
+run_all.sh          V1 gates (S1-S5 + demo -> report/validation.md)
+run_all_v2.sh       V2 gates (parts 1-4 + V1 regression -> report/validation_v2.md)
+checks/             baseline and null checks for the gates
 src/s1_macro/ ...   V1 stages
 src/s6_field/       V2: conditioning, chain, query API, DiT, visualization
 src/viewer/         neuroglancer connectome viewer
@@ -188,14 +256,16 @@ data/, checkpoints/ downloaded public datasets + trained models (gitignored)
 
 ## Honest caveats
 
-- This is a **validated generative surrogate**, not a measurement of a specific
-  person's brain. Microscale ground truth exists only in H01's 1 mm³ of temporal
+- This is a **generative surrogate that passes its own stage-level gates** (see
+  [What "validated" means here](#what-validated-means-here)), not a measurement of a
+  specific person's brain. Microscale ground truth exists only in H01's 1 mm³ of temporal
   cortex; whole-brain extrapolation compresses regional density variation to a
   narrow band (documented in `report/validation_v2.md` and part-1 extras).
-- The viewer's activity layers are static structure; dynamics (S4 operator, S5
-  modulation) are validated separately and not animated in the viewer.
-- S2's raw DDPM output scores 0.695 on the histogram gate; a documented quantile
-  calibration stage brings it to 0.969 (see `src/s2_meso/README.md`).
+- The viewer's activity layers are static structure; dynamics (S4 model, S5
+  modulation) are gated separately and not animated in the viewer.
+- S2's raw DDPM output scores 0.695 on the histogram gate; a quantile remap onto
+  held-out real patches brings it to 0.969, as it does for smoothed noise (see
+  `src/s2_meso/README.md`).
 - S3 "cells" are H01 c3 fragments (only 104 neurons are fully proofread in H01);
   synapse weights are PSD-bbox-volume proxies (`contact_area` is null in the export).
 
