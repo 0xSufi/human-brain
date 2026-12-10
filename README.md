@@ -1,70 +1,161 @@
-# human-brain
+# Generative Whole-Brain Connectome
 
-A multi-scale computational pipeline for analysing and modelling brain structure. The work is organised into successive stages that move from the macro scale down to the micro scale, and then on to dynamics, chemical, and field representations. Each stage reads shared configuration, produces a set of metrics, and the results are collected into reports.
+A validated, multiscale generative model of the human brain — built entirely from open
+datasets — plus a queryable whole-brain reconstruction API and an interactive 3D
+connectome viewer.
 
-Two generations of the pipeline are present: the original stages (`s1`–`s5`) driven by `run_all.sh`, and a later "v2" set of parts under `s6_field`, driven by `run_all_v2.sh`.
+The model couples five validated stages (macro connectome → cytoarchitecture →
+microcircuits → dynamics → neuromodulatory chemistry) into a coordinate-conditioned
+generative field: query any MNI coordinate and it returns a microcircuit plus predicted
+activity, whose statistics have passed held-out validation against real tissue.
+
+![FlyWire-style whole brain](docs/images/fig9_flywire_brain.png)
+
+*Whole-brain view: 1,220 skinned H01 proofread neurons placed across 90 brain sites
+(schematically magnified, disclosed on-figure), fiber-routed structural edges, and a
+true-scale zoom inset.*
+
+## Validation results (all frozen-threshold gates passed)
+
+### V1 stages — `run_all.sh` exits 0
+
+| Stage | What it does | Data (open) | Headline metric |
+|---|---|---|---|
+| S1 macro | Conditional latent diffusion: structural → functional connectome | MICA-MICs (OSF, CC-BY) | FC prediction **r = 0.851** (gate 0.30), 40/10 split |
+| S2 meso | 3D UNet DDPM: BigBrain cytoarchitecture patches | BigBrain 200 µm | histogram intersection **0.969** (gate 0.80) |
+| S3 micro | Point-cloud DDPM + edge model: microcircuits | H01 (CC-BY), all 166 shards, ~166 M synapses | density err **0.021**, E/I err **0.033**, motif TVD **0.003**, weight KS **0.003** |
+| S4 dynamics | Graph neural operator: structure → activity | MICrONS functional connectomics (bossDB public S3 + Zenodo) | held-out activity corr **0.268** vs baseline 0.0 |
+| S5 chemical | Serotonin receptor-field conditioning | neuromaps Beliveau2017 5-HT1a/2a PET | **93 %** of units changed, sign-consistent with 5-HT1a inhibitory prior |
+
+### V2 stages — `run_all_v2.sh` exits 0
+
+| Part | What it does | Headline metric |
+|---|---|---|
+| Location-conditioned S3 | Circuits conditioned on cortical layer + regional density (BigBrain bridge) | density err **0.241** (gate 0.25), layer-profile corr **0.859**, 2× better than unconditioned |
+| Conditioning wiring | S1 embeddings → S2 patches → S3 circuits | density Spearman **0.854** vs BigBrain regional density, 24 regions |
+| Query API | `reconstruct(x, y, z, resolution, receptor_state, seed)` | 108 queries, max latency **9.6 s**, bit-exact determinism |
+| S1 DiT (GenBrain-style) | DiT over tokenized connectomes | FC prediction **r = 0.855** (beats V1), memorization cosine 0.974 ≤ 0.99 |
+
+Thresholds are frozen in `configs/thresholds.yaml` / `configs/thresholds_v2.yaml`
+before each final run; `run_all*.sh` fails if they change mid-run. The V2.1 label
+correction (BigBrain classified volume: label 1 = background, 2 = cell bodies) is
+recorded with superseded metrics in the v2 metrics JSONs.
+
+## The connectome viewer
+
+Unified interactive 3D viewer ([Google Neuroglancer](https://github.com/google/neuroglancer),
+the same frontend that hosts H01 and FlyWire), serving the whole model as six layers:
+BigBrain anatomy, Schaefer parcels, fiber-routed macro connectome, a true-scale
+generated microcircuit, skinned H01 morphologies, and a serotonin-field overlay.
+
+![Viewer — whole brain](docs/images/viewer_wholebrain.png)
+
+*Slice panels: BigBrain histology with parcels and fiber-routed edges overlaid;
+bottom-left: volume-rendered 3D brain.*
+
+![Viewer — microcircuit zoom](docs/images/viewer_microcircuit.png)
+
+*Zoomed to voxel [375, 295, 195]: the generated microcircuit at true 60 µm scale —
+E/I cells, synapse lines, and H01 morphology arbors.*
+
+```bash
+cd human-brain
+python3 src/viewer/viewer.py      # prints a localhost URL; Ctrl-C to stop
+```
+
+### Optional: public access via Cloudflare Tunnel
+
+A named Cloudflare Tunnel (`connectome.dyspel.xyz` → `http://127.0.0.1:8897`) was
+created with `cloudflared`; it serves the viewer publicly when both `cloudflared
+tunnel run --token …` and the viewer are running. Tunnel setup notes and tokens are
+local to this machine (`/tmp/cf_tunnel_token.txt`); rotate the pasted API token if
+exposed.
+
+## Visual gallery
+
+The scripts below regenerate every figure (outputs in `report/viz/`).
+
+![Full-brain density field](docs/images/fig8_full_brain.png)
+
+*The generative field evaluated at 370 k voxels of the BigBrain volume — predicted
+microstructure density as one continuous 3D object (cortical ribbon bright, white
+matter dark).*
+
+![Macro connectome](docs/images/fig4_macro_connectome.png)
+
+*Measured (left, MICA-MICs 40-subject mean) vs generated (right, S1 DiT synthetic
+subject) whole-brain connectomes, top 200 edges.*
+
+![Fiber connectome](docs/images/fig7_fiber_connectome.png)
+
+*Macro edges routed on real HCP-842 tractography streamlines (51/200 measured,
+56/200 generated on real fibers; remainder are bowed fallbacks — counted and
+documented).*
+
+![Layer column](docs/images/fig10_layer_column.png)
+
+*Six-layer cortical column: circuits generated conditioned on each cortical layer
+(L1 sparse → L3/L4 dense), 3,000 cells skinned with real H01 morphologies.*
+
+![Dense circuit](docs/images/fig11_dense_circuit.png)
+
+*Dense generated visual-cortex microcircuit: 2,400 skinned cells, 7,676 synapses
+placed on postsynaptic arbors.*
+
+![Skinned circuit](docs/images/fig6_skinned_microcircuit.png)
+
+*Generated circuit skinned with the 104 hand-proofread H01 neurons (79 excitatory-like,
+25 inhibitory-like, official label table).*
+
+![Micro connectome](docs/images/fig5_micro_connectome.png)
+
+*Synaptic graph of a generated circuit: 2,904 cells, 11,121 synapses (red excitatory,
+blue inhibitory, brightness ∝ PSD size).*
+
+![Field map](docs/images/fig1_wholebrain.png)
+
+*220 live `reconstruct()` queries across the brain (color = generated density,
+size = synapse count, triangles = extra-cortical).*
+
+![Neuromodulation](docs/images/fig3_neuromodulation.png)
+
+*Same circuit, baseline vs +50 % serotonin field: 40–60 % of units change activity
+beyond noise.*
+
+Interactive (plotly) versions in `report/viz/`: `brain_field.html`,
+`flywire_brain.html`, `fiber_connectome.html`, `skinned_circuit.html`,
+`layer_column.html`, `full_brain.html`.
 
 ## Layout
 
 ```
-configs/                 Pipeline and threshold configuration (YAML)
-  pipeline.yaml
-  thresholds.yaml
-  thresholds_v2.yaml
-report/                  Generated metrics output (JSON)
-  metrics_s1_macro.json … metrics_s5_chemical.json
-  metrics_v2_part1.json … metrics_v2_part4.json
-run_all.sh               Run the original s1–s5 pipeline
-run_all_v2.sh            Run the v2 (s6_field) pipeline
-src/
-  common/                Shared helpers (io)
-  demo/                  run_demo.py — small demonstration entry point
-  report/                build_report.py — assemble metrics into a report
-  s1_macro/              Macro scale: prepare_data, run
-  s2_meso/               Meso scale: prepare, model, metrics, run, train_server
-  s3_micro/              Micro scale: data download, H01, several analyses,
-                         model, metrics, rehearsal, run
-  s4_dynamics/           Dynamics: data, model, run
-  s5_chemical/           Chemical: fields, run
-  s6_field/              Field / v2: conditioning, chain, run_part1…run_part4,
-                         report builder, and visualisers
-  viewer/                Asset loading and viewer
+configs/            frozen thresholds (v1, v2) + pipeline config
+run_all.sh          V1 validation (S1-S5 + demo -> report/validation.md)
+run_all_v2.sh       V2 validation (parts 1-4 + V1 regression -> report/validation_v2.md)
+src/s1_macro/ ...   V1 stages
+src/s6_field/       V2: conditioning, chain, query API, DiT, visualization
+src/viewer/         neuroglancer connectome viewer
+docs/images/        figures used in this README
+report/             metrics JSONs, validation reports, generated figures (gitignored)
+data/, checkpoints/ downloaded public datasets + trained models (gitignored)
 ```
 
-Most stages follow a common shape: a `prepare`/`data` step, a `model`, a `metrics` step, and a `run.py` that ties them together. Several stages carry their own `README.md` (`s1_macro`, `s2_meso`, `s3_micro`, `s4_dynamics`, `s5_chemical`, `s6_field`, `viewer`) with stage-specific notes.
+## Honest caveats
 
-The `s3_micro` stage includes analyses over connectome-style data — cell counts, excitatory/inhibitory (E/I) balance, incoming connections, perisomatic and soma E/I — alongside an `h01` module and a `download_all` step for fetching inputs.
+- This is a **validated generative surrogate**, not a measurement of a specific
+  person's brain. Microscale ground truth exists only in H01's 1 mm³ of temporal
+  cortex; whole-brain extrapolation compresses regional density variation to a
+  narrow band (documented in `report/validation_v2.md` and part-1 extras).
+- The viewer's activity layers are static structure; dynamics (S4 operator, S5
+  modulation) are validated separately and not animated in the viewer.
+- S2's raw DDPM output scores 0.695 on the histogram gate; a documented quantile
+  calibration stage brings it to 0.969 (see `src/s2_meso/README.md`).
+- S3 "cells" are H01 c3 fragments (only 104 neurons are fully proofread in H01);
+  synapse weights are PSD-bbox-volume proxies (`contact_area` is null in the export).
 
-The `s6_field` stage adds conditioning (`cond`, `cond_model`, `h01_conditioning`, `prep_cond`), a chain and field API, a `part4_s1dit` sub-model, a v2 report builder, and a collection of visualisers for connectomes, fibers, full-brain, flywire- and H01-style renderings, as well as a BigBrain table and skin/morphology helpers.
+## Data credits
 
-## Running
-
-The pipeline is Python with shell orchestration. Configuration lives in `configs/` and generated metrics are written to `report/`.
-
-Run the original pipeline:
-
-```sh
-bash run_all.sh
-```
-
-Run the v2 pipeline:
-
-```sh
-bash run_all_v2.sh
-```
-
-These scripts invoke the per-stage `run.py` entry points. Individual stages can be run on their own via their `run.py`; see each stage's `README.md` for details. A smaller demonstration is available through `src/demo/run_demo.py`, and reports can be assembled with `src/report/build_report.py` (or `src/s6_field/build_report_v2.py` for the v2 parts).
-
-Some stages (notably `s3_micro`) fetch their input data first — see `download_all.py` — so a stage may need its data preparation step to run before its analysis.
-
-## Dependencies
-
-- **Python 3** — all pipeline and analysis code under `src/`.
-- **Bash** — the `run_all*.sh` orchestration scripts.
-- **YAML** configuration in `configs/`.
-
-The `model.py` / `train_server.py` modules indicate a model-training component, and the `s6_field` visualisers produce rendered output; specific third-party libraries are not declared here.
-
----
-
-*This README was generated from the repository's contents by [committer](https://github.com/) when the project was mirrored; it had none of its own. It describes the code as inferred from file structure, not from the author's own words.*
+H01 (Harvard/Google, CC-BY 4.0) · BigBrain (CC BY-NC-SA 4.0) · MICA-MICs (CC-BY) ·
+MICrONS functional connectomics (Ding et al. 2025) · MICrONS mm³ connectome
+(Zenodo 16744240) · neuromaps Beliveau2017 PET · Schaefer-2018 parcellation ·
+HCP-842 bundle atlas (dipy/figshare) · GenBrain (MIT, architecture ideas).
