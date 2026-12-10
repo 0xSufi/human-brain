@@ -15,6 +15,60 @@ activity, whose statistics have passed held-out validation against real tissue.
 (schematically magnified, disclosed on-figure), fiber-routed structural edges, and a
 true-scale zoom inset.*
 
+**TL;DR / How it works.** **Macro (S1)** predicts whole-brain functional connectivity
+(r = 0.855, DiT) from structural tractography (MICA-MICs). **Meso (S2)** generates
+200 µm BigBrain cortical density patches conditioned on those macro embeddings.
+**Micro + Dynamics + Chemistry (S3–S5)** synthesizes local H01-style cell
+clouds/synapses at any MNI (x, y, z), predicts neural activity via a MICrONS graph
+neural operator, and modulates firing with Beliveau2017 5-HT1a/2a PET receptor maps.
+
+## Quickstart
+
+```bash
+git clone https://github.com/0xSufi/human-brain.git
+cd human-brain
+python3 src/viewer/viewer.py      # interactive 3D connectome viewer (prints a localhost URL)
+```
+
+Requirements for the viewer/demo: ~40 GB disk, 16 GB RAM; GPU optional (CPU works,
+generation is slower). A fresh clone needs the data + checkpoints (gitignored) — the
+lightest path is `bash run_all.sh` from cached checkpoints once data is present; the
+full H01 raw shards (~33 GB) are only needed for retraining S3, not for viewing.
+Checkpoints and processed data are produced by the stage `run.py` files; see each
+stage's README.
+
+## Query API
+
+```python
+from src.s6_field.field_api import reconstruct
+
+r = reconstruct(-46, -62, -2,                # MNI coordinate (mm): left temporal cortex
+                resolution=60.0,             # crop side in µm
+                receptor_state={"delta": 0.5},  # +50% serotonin field (optional)
+                seed=20260914)
+cells   = r["circuit"]["node_pos"]           # (N, 3) cell positions, µm
+syn_pre = r["circuit"]["pre"]                # presynaptic indices, M synapses
+syn_post= r["circuit"]["post"]               # postsynaptic indices
+weights = r["circuit"]["size"]               # PSD-derived synaptic weights
+activity= r["activity"]                      # (N, T) predicted per-unit activity
+r["provenance"]                              # path, latency (~10 s), receptor state
+```
+
+Any MNI coordinate works — cortex routes through the S1→S2→S3 conditioning chain;
+extra-cortical points (thalamus, cerebellum, …) use a documented density bridge.
+
+## Scope & biological caveats
+
+- **Cross-species dynamics:** S1–S3 and S5 use human datasets, while S4's
+  structure-to-activity operator is trained on **mouse** MICrONS functional
+  connectomics as a cross-species surrogate.
+- **Morphology skinning vs. physical wiring:** H01 proofread arbors are mapped onto
+  generated microcircuit nodes for visualization/morphological realism rather than
+  full nanometer physical apposition detection across all ~86B neurons.
+- **Sub-sampled visualization densities:** rendered columns/whole-brain figures are
+  sub-sampled (1,220 cells across 90 sites; 3,000-cell laminar columns) — schematic
+  illustrations, not a 1:1 100-trillion-synapse simulation.
+
 ## Validation results (all frozen-threshold gates passed)
 
 ### V1 stages — `run_all.sh` exits 0
