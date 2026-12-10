@@ -63,14 +63,6 @@ cd human-brain
 python3 src/viewer/viewer.py      # prints a localhost URL; Ctrl-C to stop
 ```
 
-### Optional: public access via Cloudflare Tunnel
-
-A named Cloudflare Tunnel (`connectome.dyspel.xyz` → `http://127.0.0.1:8897`) was
-created with `cloudflared`; it serves the viewer publicly when both `cloudflared
-tunnel run --token …` and the viewer are running. Tunnel setup notes and tokens are
-local to this machine (`/tmp/cf_tunnel_token.txt`); rotate the pasted API token if
-exposed.
-
 ## Visual gallery
 
 The scripts below regenerate every figure (outputs in `report/viz/`).
