@@ -1,5 +1,29 @@
 # Generative Whole-Brain Connectome
 
+> [!WARNING]
+> **Synthetic data. This is not a reconstruction, scan or measurement of a real human brain.**
+>
+> The connectomes, cytoarchitecture patches and microcircuits shown and returned here are
+> *in silico* samples drawn from generative models: denoising diffusion probabilistic
+> models, combined with empirical resampling of some circuit statistics. The models were
+> trained on open neuroimaging and electron-microscopy datasets. Their outputs are
+> statistical samples from learned distributions and do not correspond to the brain of
+> any individual.
+>
+> - **No synaptic-resolution map of a whole human brain exists.** The only human
+>   microscale training data come from about 1 mm³ of temporal cortex from a single
+>   donor (H01). Circuits generated for any other region are extrapolations with no
+>   ground truth to compare against.
+> - **Activity is simulated, not recorded.** Activity traces come from a generic
+>   excitatory/inhibitory rate-network simulation run on the generated graph. They are
+>   not fitted to human electrophysiology or imaging.
+> - **Figures are schematic renderings of model samples.** Cell counts are sub-sampled,
+>   spatial scale is magnified, and real H01 neuron morphologies are attached to
+>   synthetic nodes for display only. Measured data appear only as reference or
+>   comparison layers (BigBrain histology, the Schaefer parcellation, HCP-842
+>   tractography streamlines, the MICA-MICs group-mean connectome, PET receptor maps).
+> - **Not for clinical, diagnostic or anatomical reference use.**
+
 A research prototype of a multiscale generative model of the human brain — built
 entirely from open datasets — plus a queryable whole-brain reconstruction API and an
 interactive 3D connectome viewer.
